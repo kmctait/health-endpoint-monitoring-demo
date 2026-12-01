@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Health Endpoint Monitoring Demo</title>
+    <style>
+        :root {
+            --bg: #070b16;
+            --panel: #0c1324;
+            --panel-2: #101a30;
+            --border: #1b2b4a;
+            --text: #e7edf8;
+            --muted: #8fa3c4;
+            --accent: #818cf8;
+            --cyan: #22d3ee;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --red: #fb7185;
+            --violet: #c084fc;
+            --blue: #60a5fa;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background:
+                radial-gradient(1000px 620px at 0% -10%, rgba(129, 140, 248, .18), transparent 62%),
+                radial-gradient(900px 560px at 100% 0%, rgba(34, 211, 238, .10), transparent 58%),
+                var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            line-height: 1.5;
+        }
+
+        .wrap { max-width: 1560px; margin: 0 auto; padding: 30px 26px 48px; }
+
+        .hero {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 24px;
+            margin-bottom: 18px;
+        }
+
+        .eyebrow {
+            color: var(--accent);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: .15em;
+            text-transform: uppercase;
+        }
+
+        h1 { margin: 7px 0 9px; font-size: clamp(30px, 4vw, 44px); line-height: 1.08; letter-spacing: -.025em; }
+        .hero p { margin: 0; max-width: 900px; color: var(--muted); }
+        .hero a { color: var(--cyan); text-decoration: none; }
+        .hero a:hover { text-decoration: underline; }
+
+        .state {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            flex-shrink: 0;
+            margin-top: 5px;
+            padding: 9px 14px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(12, 19, 36, .8);
+            color: var(--muted);
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px rgba(251, 191, 36, .6); }
+        .state.up .dot { background: var(--green); box-shadow: 0 0 12px rgba(52, 211, 153, .7); }
+        .state.down .dot { background: var(--red); box-shadow: 0 0 12px rgba(251, 113, 133, .7); }
+
+        .flow {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 13px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(120deg, rgba(129, 140, 248, .09), rgba(34, 211, 238, .05));
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .flow-node {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 11px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            background: rgba(8, 14, 27, .7);
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .flow-node .num {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: rgba(129, 140, 248, .2);
+            color: var(--accent);
+            font-size: 10px;
+        }
+
+        .flow .arrow { color: #3d567f; font-size: 15px; }
+        .flow .note { margin-left: auto; color: var(--muted); }
+
+        .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; align-items: start; }
+        .sidebar { display: flex; flex-direction: column; gap: 16px; }
+        .main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(16, 26, 48, .92), rgba(12, 19, 36, .96));
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            box-shadow: 0 22px 55px rgba(0, 0, 0, .32);
+        }
+
+        .sidebar > .panel, .main > .panel { padding: 18px; }
+
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .panel-head h2 { margin: 0; font-size: 15px; letter-spacing: .01em; }
+        .panel-head .hint { color: var(--muted); font-size: 12px; }
+
+        .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+
+        .metric {
+            padding: 15px 16px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            background: linear-gradient(180deg, rgba(16, 26, 48, .92), rgba(12, 19, 36, .96));
+            box-shadow: 0 14px 34px rgba(0, 0, 0, .22);
+        }
+
+        .metric .value { font-size: 24px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+        .metric .label { margin-top: 4px; color: var(--muted); font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
+        .metric .foot { margin-top: 7px; color: var(--muted); font-size: 11.5px; }
+
+        .green { color: var(--green); }
+        .amber { color: var(--amber); }
+        .red { color: var(--red); }
+        .cyan { color: var(--cyan); }
+        .violet { color: var(--violet); }
+        .blue { color: var(--blue); }
+        .muted { color: var(--muted); }
+
+        .signal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+        .signal {
+            padding: 14px 15px;
+            border: 1px solid var(--border);
+            border-radius: 13px;
+            background: rgba(8, 14, 27, .55);
+        }
+
+        .signal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .signal-top .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--cyan); }
+        .signal h3 { margin: 0 0 4px; font-size: 13px; }
+        .signal .summary { margin-top: 9px; color: var(--muted); font-size: 11.5px; min-height: 32px; }
+        .signal .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; color: var(--muted); font-size: 10.5px; }
+        .signal .meta strong { color: var(--text); font-weight: 600; }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            border: 1px solid;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .06em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .status.UP { color: var(--green); border-color: rgba(52, 211, 153, .3); background: rgba(52, 211, 153, .08); }
+        .status.DEGRADED { color: var(--amber); border-color: rgba(251, 191, 36, .3); background: rgba(251, 191, 36, .08); }
+        .status.DOWN { color: var(--red); border-color: rgba(251, 113, 133, .3); background: rgba(251, 113, 133, .08); }
+        .status.STARTING { color: var(--cyan); border-color: rgba(34, 211, 238, .3); background: rgba(34, 211, 238, .08); }
+        .status.UNKNOWN { color: var(--muted); border-color: var(--border); background: rgba(143, 163, 196, .06); }
+
+        .chip {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: rgba(143, 163, 196, .08);
+            color: var(--muted);
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+        }
+
+        .chip.required { color: var(--violet); border-color: rgba(192, 132, 252, .28); background: rgba(192, 132, 252, .08); }
+
+        .dep {
+            padding: 11px 12px;
+            border: 1px solid rgba(27, 43, 74, .75);
+            border-radius: 11px;
+            background: rgba(8, 14, 27, .48);
+            margin-bottom: 9px;
+        }
+
+        .dep-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .dep-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .dep-title strong { font-size: 12.5px; }
+        .dep-desc { margin-top: 5px; color: var(--muted); font-size: 11px; }
+        .dep-meta { margin-top: 6px; color: var(--muted); font-size: 10.5px; }
+
+        .segments { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .segments button {
+            border: 0;
+            border-right: 1px solid var(--border);
+            background: rgba(16, 26, 48, .9);
+            color: var(--muted);
+            padding: 5px 9px;
+            font: inherit;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: .04em;
+            cursor: pointer;
+        }
+
+        .segments button:last-child { border-right: 0; }
+        .segments button:hover { color: var(--text); }
+        .segments button.active.UP { background: rgba(52, 211, 153, .18); color: var(--green); }
+        .segments button.active.SLOW { background: rgba(251, 191, 36, .18); color: var(--amber); }
+        .segments button.active.DOWN { background: rgba(251, 113, 133, .18); color: var(--red); }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 9px;
+            padding: 10px 13px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: var(--panel-2);
+            color: var(--text);
+            font: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform .12s ease, border-color .12s ease, background .12s ease;
+        }
+
+        .btn:hover:not(:disabled) { transform: translateY(-1px); border-color: #2b436b; }
+        .btn:disabled { opacity: .5; cursor: wait; }
+
+        .btn.primary {
+            border-color: rgba(129, 140, 248, .55);
+            background: linear-gradient(180deg, #6366f1, #4f46e5);
+            box-shadow: 0 10px 26px rgba(79, 70, 229, .25);
+        }
+
+        .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #7378f5, #5a52ea); }
+        .btn.ghost { background: transparent; color: var(--muted); }
+        .btn.ghost:hover:not(:disabled) { color: var(--text); }
+        .btn.danger { color: var(--red); border-color: rgba(251, 113, 133, .25); background: rgba(251, 113, 133, .06); }
+        .btn.small { width: auto; margin: 0; padding: 6px 10px; font-size: 11px; }
+        .button-row { display: flex; gap: 8px; }
+        .button-row .btn { margin-top: 9px; }
+
+        .table-wrap { overflow-x: auto; margin-top: 6px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        th {
+            padding: 9px 10px;
+            text-align: left;
+            color: var(--muted);
+            font-size: 9.5px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        td { padding: 10px; border-bottom: 1px solid rgba(27, 43, 74, .6); vertical-align: middle; }
+        tbody tr:hover { background: rgba(129, 140, 248, .035); }
+        tbody tr:last-child td { border-bottom: none; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+        .right { text-align: right; }
+        .nowrap { white-space: nowrap; }
+
+        .feed { display: flex; flex-direction: column; gap: 7px; max-height: 300px; overflow-y: auto; }
+
+        .feed-item {
+            display: flex;
+            gap: 10px;
+            padding: 8px 10px;
+            border: 1px solid rgba(27, 43, 74, .7);
+            border-radius: 10px;
+            background: rgba(8, 14, 27, .48);
+        }
+
+        .feed-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; background: var(--green); box-shadow: 0 0 8px rgba(52, 211, 153, .5); }
+        .feed-dot.fail { background: var(--red); box-shadow: 0 0 8px rgba(251, 113, 133, .5); }
+        .feed-body { min-width: 0; flex: 1; }
+        .feed-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .feed-title strong { font-size: 12px; }
+        .feed-title .time { color: var(--muted); font-size: 10.5px; }
+        .feed-text { color: var(--muted); font-size: 11.5px; margin-top: 1px; overflow-wrap: anywhere; }
+
+        .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .split > .panel { padding: 18px; min-width: 0; }
+
+        .scenario {
+            padding: 11px 12px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: rgba(8, 14, 27, .55);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: border-color .12s ease, background .12s ease;
+        }
+
+        .scenario:hover { border-color: rgba(129, 140, 248, .45); background: rgba(129, 140, 248, .06); }
+        .scenario.running { opacity: .6; pointer-events: none; }
+        .scenario h3 { margin: 0; font-size: 13px; }
+        .scenario p { margin: 4px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+
+        .result {
+            margin-top: 12px;
+            padding: 13px;
+            border: 1px solid rgba(34, 211, 238, .28);
+            border-radius: 12px;
+            background: rgba(34, 211, 238, .05);
+        }
+
+        .result h3 { margin: 0 0 6px; font-size: 13px; color: var(--cyan); }
+        .result .verdict { color: var(--text); font-size: 12px; }
+        .result pre {
+            margin: 10px 0 0;
+            padding: 10px;
+            max-height: 240px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: #060b15;
+            color: var(--muted);
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 10.5px;
+            line-height: 1.45;
+        }
+
+        .endpoint-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
+        .endpoint-tabs button {
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: rgba(16, 26, 48, .8);
+            color: var(--muted);
+            font: inherit;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .endpoint-tabs button:hover { color: var(--text); border-color: #34507d; }
+        .endpoint-tabs button.active { color: var(--cyan); border-color: rgba(34, 211, 238, .35); background: rgba(34, 211, 238, .08); }
+
+        .code {
+            margin: 0;
+            padding: 12px;
+            max-height: 330px;
+            overflow: auto;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            background: #060b15;
+            color: #b9c9e6;
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
+        .mini-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-bottom: 12px; }
+        .mini {
+            padding: 10px;
+            border: 1px solid rgba(27, 43, 74, .8);
+            border-radius: 10px;
+            background: rgba(8, 14, 27, .5);
+        }
+        .mini .value { font-size: 17px; font-weight: 700; }
+        .mini .label { color: var(--muted); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; }
+
+        .alert {
+            padding: 10px 12px;
+            border: 1px solid rgba(251, 113, 133, .32);
+            border-radius: 10px;
+            background: rgba(251, 113, 133, .07);
+            color: var(--red);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .ok-banner {
+            padding: 10px 12px;
+            border: 1px solid rgba(52, 211, 153, .3);
+            border-radius: 10px;
+            background: rgba(52, 211, 153, .06);
+            color: var(--green);
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        .toast-stack { position: fixed; right: 22px; bottom: 22px; z-index: 20; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
+        .toast {
+            padding: 11px 14px;
+            border-radius: 11px;
+            border: 1px solid var(--border);
+            background: #101a30;
+            color: var(--text);
+            font-size: 12.5px;
+            box-shadow: 0 18px 44px rgba(0, 0, 0, .45);
+            animation: slide-in .18s ease-out;
+        }
+
+        .toast.ok { border-color: rgba(52, 211, 153, .35); }
+        .toast.error { border-color: rgba(251, 113, 133, .4); }
+
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 1180px) {
+            .layout { grid-template-columns: 1fr; }
+            .sidebar { order: 2; }
+            .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .split { grid-template-columns: 1fr; }
+            .signal-grid { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 640px) {
+            .wrap { padding: 20px 14px 36px; }
+            .hero { flex-direction: column; }
+            .metrics { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header class="hero">
+        <div>
+            <div class="eyebrow">Cloud design pattern</div>
+            <h1>Health Endpoint Monitoring</h1>
+            <p>
+                Functional checks exposed at HTTP endpoints that an external tool can probe on a schedule.
+                Liveness, startup, and readiness answer different questions; deep checks inspect dependencies with
+                per-check timeouts; cached checks show the staleness trade-off. Based on the
+                <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/health-endpoint-monitoring" target="_blank" rel="noreferrer">Microsoft Learn pattern</a>.
+            </p>
+        </div>
+        <div class="state" id="heroState"><span class="dot"></span><span id="heroText">Connecting…</span></div>
+    </header>
+
+    <div class="flow">
+        <span class="flow-node"><span class="num">1</span>/healthz/live</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">2</span>/healthz/startup</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">3</span>/healthz/ready</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">4</span>/healthz/deep</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">5</span>/healthz/cached</span>
+        <span class="arrow">→</span>
+        <span class="flow-node"><span class="num">6</span>external agent</span>
+        <span class="note">Shallow checks stay cheap; deep checks are bounded and cached.</span>
+    </div>
+
+    <div class="layout">
+        <aside class="sidebar">
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Dependency controls</h2>
+                    <span class="hint">required vs optional</span>
+                </div>
+                <div id="dependencies"></div>
+                <button class="btn ghost" id="resetBtn">Reset everything</button>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Health actions</h2>
+                    <span class="hint" id="timeoutHint">timeout —</span>
+                </div>
+                <div class="button-row">
+                    <button class="btn primary" id="deepBtn">Force deep check</button>
+                    <button class="btn" id="clearCacheBtn">Clear cache</button>
+                </div>
+                <button class="btn" id="restartStartupBtn">Restart startup window</button>
+                <button class="btn" id="probeBtn">Run monitor probe now</button>
+                <p class="muted" style="margin:10px 0 0;font-size:11px;">
+                    Deep checks run every dependency in parallel with a bounded timeout.
+                    The cached endpoint reuses the last result for <span id="ttlHint">—</span>.
+                </p>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Scenarios</h2>
+                    <span class="hint">click to run</span>
+                </div>
+                <div id="scenarios"></div>
+            </section>
+        </aside>
+
+        <main class="main">
+            <div class="metrics">
+                <div class="metric">
+                    <div class="value" id="mReady">—</div>
+                    <div class="label">Readiness</div>
+                    <div class="foot" id="mReadyFoot">required dependencies</div>
+                </div>
+                <div class="metric">
+                    <div class="value" id="mStartup">—</div>
+                    <div class="label">Startup gate</div>
+                    <div class="foot" id="mStartupFoot">initialization window</div>
+                </div>
+                <div class="metric">
+                    <div class="value" id="mDeep">—</div>
+                    <div class="label">Cached deep</div>
+                    <div class="foot" id="mDeepFoot">all dependencies</div>
+                </div>
+                <div class="metric">
+                    <div class="value" id="mAvailability">—</div>
+                    <div class="label">Agent availability</div>
+                    <div class="foot" id="mAvailabilityFoot">probe success rate</div>
+                </div>
+            </div>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Health signals</h2>
+                    <span class="hint" id="signalHint">polling every 2s</span>
+                </div>
+                <div class="signal-grid" id="signals"></div>
+            </section>
+
+            <div class="split">
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Deep check detail</h2>
+                        <span class="hint" id="deepHint">—</span>
+                    </div>
+                    <div id="deepChecks"></div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-head">
+                        <h2>Endpoint explorer</h2>
+                        <span class="hint">raw HTTP probe</span>
+                    </div>
+                    <div class="endpoint-tabs" id="endpointTabs">
+                        <button data-endpoint="/healthz/live" class="active">/healthz/live</button>
+                        <button data-endpoint="/healthz/startup">/healthz/startup</button>
+                        <button data-endpoint="/healthz/ready">/healthz/ready</button>
+                        <button data-endpoint="/healthz/deep">/healthz/deep</button>
+                        <button data-endpoint="/healthz/cached">/healthz/cached</button>
+                        <button data-endpoint="/healthz/ping">/healthz/ping</button>
+                    </div>
+                    <pre class="code" id="endpointResult">Select an endpoint to probe it directly.</pre>
+                </section>
+            </div>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>External monitoring agent</h2>
+                    <span class="hint" id="monitorHint">simulated scheduled probes</span>
+                </div>
+                <div id="monitorBanner"></div>
+                <div class="mini-stats">
+                    <div class="mini">
+                        <div class="value" id="monitorProbes">—</div>
+                        <div class="label">Total probes</div>
+                    </div>
+                    <div class="mini">
+                        <div class="value" id="monitorFailures">—</div>
+                        <div class="label">Failed probes</div>
+                    </div>
+                    <div class="mini">
+                        <div class="value" id="monitorSelfTest">—</div>
+                        <div class="label">Ping nonce check</div>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th>Endpoint</th>
+                            <th>Last status</th>
+                            <th class="right">HTTP</th>
+                            <th class="right">Latency</th>
+                            <th class="right">Consecutive failures</th>
+                            <th class="right">Success</th>
+                            <th>Alert</th>
+                        </tr>
+                        </thead>
+                        <tbody id="monitorEndpoints"></tbody>
+                    </table>
+                </div>
+                <div class="panel-head" style="margin-top:16px;margin-bottom:8px;">
+                    <h2 style="font-size:13px;">Recent probe timeline</h2>
+                    <span class="hint" id="monitorLastProbe">—</span>
+                </div>
+                <div class="feed" id="monitorFeed"></div>
+            </section>
+
+            <section class="panel">
+                <div class="panel-head">
+                    <h2>Scenario result</h2>
+                    <span class="hint">server-observed outcome</span>
+                </div>
+                <div id="scenarioResult" class="muted" style="font-size:12px;">
+                    Run a scenario from the sidebar to see the observed status transitions.
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<div class="toast-stack" id="toasts"></div>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+    const scenarios = [];
+    let overview = null;
+    let refreshing = false;
+    let busy = false;
+
+    function escapeHtml(value) {
+        return String(value ?? '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#039;');
+    }
+
+    function timeAgo(value) {
+        if (!value) return '—';
+        const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
+        if (seconds < 5) return 'just now';
+        if (seconds < 60) return seconds + 's ago';
+        const minutes = Math.round(seconds / 60);
+        if (minutes < 60) return minutes + 'm ago';
+        return new Date(value).toLocaleTimeString();
+    }
+
+    function statusClass(status) {
+        const known = ['UP', 'DEGRADED', 'DOWN', 'STARTING'];
+        return known.includes(status) ? status : 'UNKNOWN';
+    }
+
+    function badge(status) {
+        const value = status || 'UNKNOWN';
+        return '<span class="status ' + statusClass(value) + '">' + escapeHtml(value) + '</span>';
+    }
+
+    async function api(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+        const response = await fetch(path, { ...options, headers });
+        const text = await response.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch (ignored) { data = text; }
+        if (!response.ok) {
+            const message = data && data.message ? data.message : (response.status + ' ' + response.statusText);
+            throw new Error(message);
+        }
+        return data;
+    }
+
+    function toast(message, kind = 'ok') {
+        const node = document.createElement('div');
+        node.className = 'toast ' + kind;
+        node.textContent = message;
+        $('toasts').appendChild(node);
+        setTimeout(() => node.remove(), 4200);
+    }
+
+    function setBusy(value) {
+        busy = value;
+        document.querySelectorAll('button').forEach((button) => {
+            if (button.closest('.segments')) return;
+            button.disabled = value;
+        });
+        if (!value) renderAll();
+    }
+
+    async function refresh() {
+        if (refreshing) return;
+        refreshing = true;
+        try {
+            overview = await api('/api/health/overview');
+            renderAll();
+        } catch (failure) {
+            $('heroState').className = 'state down';
+            $('heroText').textContent = 'Demo unreachable';
+        } finally {
+            refreshing = false;
+        }
+    }
+
+    function renderAll() {
+        if (!overview) return;
+        renderHero();
+        renderMetrics();
+        renderDependencies();
+        renderSignals();
+        renderDeepChecks();
+        renderMonitor();
+        renderScenarios();
+    }
+
+    function renderHero() {
+        const ready = overview.readiness;
+        const state = $('heroState');
+        if (ready.status === 'UP' || ready.status === 'DEGRADED') {
+            state.className = 'state up';
+            $('heroText').textContent = 'Serving traffic · ' + ready.status;
+        } else {
+            state.className = 'state down';
+            $('heroText').textContent = ready.status + ' · HTTP ' + ready.httpStatus;
+        }
+        $('timeoutHint').textContent = 'timeout ' + overview.checkTimeoutMs + ' ms';
+        $('ttlHint').textContent = overview.cacheTtlMs + ' ms';
+    }
+
+    function renderMetrics() {
+        const ready = overview.readiness;
+        const setMetric = (id, text, className) => {
+            const node = $(id);
+            node.textContent = text;
+            node.className = 'value ' + className;
+        };
+
+        setMetric('mReady', ready.status, statusClass(ready.status) === 'DOWN' || statusClass(ready.status) === 'STARTING' ? 'red' : 'green');
+        $('mReadyFoot').textContent = 'HTTP ' + ready.httpStatus + ' · ' + ready.durationMs + ' ms · ' + ready.requiredFailures + ' required failures';
+
+        const startup = overview.startup;
+        setMetric('mStartup', startup.status, startup.status === 'UP' ? 'green' : 'cyan');
+        $('mStartupFoot').textContent = startup.status === 'UP' ? 'initialization complete' : 'restarting · probe returns 503';
+
+        const deep = overview.cachedDeep;
+        setMetric('mDeep', deep.status, deep.status === 'UP' ? 'green' : (deep.status === 'DEGRADED' ? 'amber' : 'red'));
+        $('mDeepFoot').textContent = deep.cacheHit
+            ? 'cache hit · ' + deep.cacheAgeMs + ' / ' + deep.cacheTtlMs + ' ms'
+            : 'fresh · ' + deep.durationMs + ' ms';
+
+        const monitor = overview.monitor;
+        setMetric('mAvailability', monitor.availabilityPercent.toFixed(1) + '%', monitor.availabilityPercent >= 99 ? 'green' : (monitor.availabilityPercent >= 90 ? 'amber' : 'red'));
+        $('mAvailabilityFoot').textContent = monitor.totalProbes + ' probes · ' + monitor.failedProbes + ' failed';
+    }
+
+    function renderDependencies() {
+        $('dependencies').innerHTML = overview.dependencies.map((dep) => {
+            const segments = ['UP', 'SLOW', 'DOWN'].map((mode) =>
+                '<button class="' + (dep.mode === mode ? 'active ' + mode : '') + '" data-dep="' +
+                escapeHtml(dep.id) + '" data-mode="' + mode + '">' + mode + '</button>').join('');
+            return '<div class="dep">' +
+                '<div class="dep-top">' +
+                    '<div class="dep-title"><strong>' + escapeHtml(dep.name) + '</strong>' +
+                        '<span class="chip ' + (dep.required ? 'required' : '') + '">' + (dep.required ? 'required' : 'optional') + '</span>' +
+                        badge(dep.mode) +
+                    '</div>' +
+                    '<div class="segments">' + segments + '</div>' +
+                '</div>' +
+                '<div class="dep-desc">' + escapeHtml(dep.description) + '</div>' +
+                '<div class="dep-meta">base ' + dep.baseLatencyMs + ' ms · slow ' + dep.slowLatencyMs +
+                    ' ms · probe timeout ' + dep.timeoutMs + ' ms</div>' +
+            '</div>';
+        }).join('');
+
+        document.querySelectorAll('.segments button').forEach((button) => {
+            button.addEventListener('click', () => setDependencyMode(button.dataset.dep, button.dataset.mode));
+        });
+    }
+
+    function renderSignals() {
+        const signals = [
+            { title: 'Liveness', path: '/healthz/live', report: overview.liveness },
+            { title: 'Startup', path: '/healthz/startup', report: overview.startup },
+            { title: 'Readiness', path: '/healthz/ready', report: overview.readiness },
+            { title: 'Cached deep', path: '/healthz/cached', report: overview.cachedDeep }
+        ];
+
+        $('signals').innerHTML = signals.map((signal) => {
+            const report = signal.report;
+            const cacheMeta = signal.path === '/healthz/cached'
+                ? '<span>cache <strong>' + (report.cacheHit ? 'HIT' : 'MISS') + '</strong> · ' + report.cacheAgeMs + ' ms</span>'
+                : '';
+            return '<div class="signal">' +
+                '<div class="signal-top">' +
+                    '<div><h3>' + signal.title + '</h3><span class="path">' + signal.path + '</span></div>' +
+                    badge(report.status) +
+                '</div>' +
+                '<div class="summary">' + escapeHtml(report.summary) + '</div>' +
+                '<div class="meta">' +
+                    '<span>HTTP <strong>' + report.httpStatus + '</strong></span>' +
+                    '<span>duration <strong>' + report.durationMs + ' ms</strong></span>' +
+                    cacheMeta +
+                '</div>' +
+            '</div>';
+        }).join('');
+    }
+
+    function renderDeepChecks() {
+        const report = overview.cachedDeep;
+        $('deepHint').textContent = report.cacheHit
+            ? 'served from cache (' + report.cacheAgeMs + ' ms old)'
+            : 'fresh check of ' + report.checks.length + ' dependencies';
+
+        if (!report.checks || report.checks.length === 0) {
+            $('deepChecks').innerHTML = '<p class="muted" style="font-size:12px;">No dependency checks are available while the application is starting.</p>';
+            return;
+        }
+
+        const rows = report.checks.map((check) =>
+            '<tr>' +
+                '<td><div class="mono">' + escapeHtml(check.id) + '</div><div class="muted" style="font-size:10.5px;">' +
+                    (check.required ? 'required' : 'optional') + '</div></td>' +
+                '<td>' + badge(check.status) + '</td>' +
+                '<td class="right nowrap">' + check.latencyMs + ' ms</td>' +
+                '<td class="right nowrap">' + (check.timedOut ? '<span class="red">timeout</span>' : 'within ' + check.timeoutMs + ' ms') + '</td>' +
+                '<td class="muted" style="font-size:11px;">' + escapeHtml(check.detail) + '</td>' +
+            '</tr>').join('');
+
+        $('deepChecks').innerHTML =
+            '<div class="table-wrap"><table><thead><tr>' +
+                '<th>Dependency</th><th>Status</th><th class="right">Latency</th><th class="right">Timeout</th><th>Detail</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+
+    function renderMonitor() {
+        const monitor = overview.monitor;
+        $('monitorHint').textContent = monitor.enabled
+            ? 'probing every ' + monitor.intervalMs + ' ms · threshold ' + monitor.failureThreshold
+            : 'agent disabled';
+        $('monitorProbes').textContent = monitor.totalProbes;
+        $('monitorFailures').textContent = monitor.failedProbes;
+        $('monitorSelfTest').textContent = monitor.selfTestOk ? 'OK' : 'CHANGED?';
+        $('monitorSelfTest').className = 'value ' + (monitor.selfTestOk ? 'green' : 'amber');
+        $('monitorLastProbe').textContent = monitor.lastProbeAt ? 'last cycle ' + timeAgo(monitor.lastProbeAt) : 'waiting for first probe';
+
+        $('monitorBanner').innerHTML = monitor.alerting
+            ? '<div class="alert">Alert raised: an endpoint exceeded ' + monitor.failureThreshold + ' consecutive failed probes. Investigate or check the dependency controls.</div>'
+            : '<div class="ok-banner">No alert: every endpoint is within the consecutive-failure threshold and the ping nonce check is ' + (monitor.selfTestOk ? 'passing' : 'pending') + '.</div>';
+
+        $('monitorEndpoints').innerHTML = monitor.endpoints.map((endpoint) =>
+            '<tr>' +
+                '<td class="mono">' + escapeHtml(endpoint.endpoint) + '</td>' +
+                '<td>' + badge(endpoint.lastStatus) + '</td>' +
+                '<td class="right">' + (endpoint.lastHttpStatus || '—') + '</td>' +
+                '<td class="right nowrap">' + (endpoint.lastDurationMs || 0) + ' ms</td>' +
+                '<td class="right">' + endpoint.consecutiveFailures + '</td>' +
+                '<td class="right">' + endpoint.successRate.toFixed(1) + '%</td>' +
+                '<td>' + (endpoint.alerting ? '<span class="chip" style="color:var(--red);border-color:rgba(251,113,133,.3)">ALERT</span>' : '<span class="muted">—</span>') + '</td>' +
+            '</tr>').join('');
+
+        $('monitorFeed').innerHTML = monitor.recent.length === 0
+            ? '<p class="muted" style="font-size:12px;">No probes recorded yet. The agent first runs a few seconds after startup, or use “Run monitor probe now”.</p>'
+            : monitor.recent.map((probe) =>
+                '<div class="feed-item">' +
+                    '<span class="feed-dot ' + (probe.ok ? '' : 'fail') + '"></span>' +
+                    '<div class="feed-body">' +
+                        '<div class="feed-title"><strong class="mono">' + escapeHtml(probe.endpoint) + '</strong>' +
+                            '<span>' + escapeHtml(probe.reportedStatus) + '</span>' +
+                            '<span class="time">' + timeAgo(probe.occurredAt) + '</span></div>' +
+                        '<div class="feed-text">' + escapeHtml(probe.detail) + '</div>' +
+                    '</div>' +
+                '</div>').join('');
+    }
+
+    function renderScenarios() {
+        const container = $('scenarios');
+        const source = (overview && overview.scenarios) || scenarios;
+        if (!source || source.length === 0) return;
+        container.innerHTML = source.map((scenario) =>
+            '<div class="scenario" data-scenario="' + escapeHtml(scenario.id) + '">' +
+                '<h3>' + escapeHtml(scenario.label) + '</h3>' +
+                '<p>' + escapeHtml(scenario.description) + '</p>' +
+            '</div>').join('');
+
+        container.querySelectorAll('.scenario').forEach((node) => {
+            node.addEventListener('click', () => runScenario(node.dataset.scenario, node));
+        });
+    }
+
+    function renderScenarioResult(result) {
+        const observations = JSON.stringify(result.observations, null, 2);
+        $('scenarioResult').innerHTML =
+            '<div class="result">' +
+                '<h3>' + escapeHtml(result.label) + '</h3>' +
+                '<div class="verdict">' + escapeHtml(result.verdict) + '</div>' +
+                '<pre>' + escapeHtml(observations) + '</pre>' +
+            '</div>';
+    }
+
+    async function setDependencyMode(id, mode) {
+        if (busy) return;
+        try {
+            await api('/api/admin/dependencies/' + encodeURIComponent(id), {
+                method: 'POST',
+                body: JSON.stringify({ mode })
+            });
+            toast(id + ' set to ' + mode);
+            await refresh();
+        } catch (failure) {
+            toast(failure.message, 'error');
+        }
+    }
+
+    async function runScenario(id, node) {
+        if (busy) return;
+        node.classList.add('running');
+        try {
+            const result = await api('/api/demo/scenarios/' + encodeURIComponent(id), { method: 'POST' });
+            renderScenarioResult(result);
+            toast('Scenario finished: ' + result.label);
+            await refresh();
+        } catch (failure) {
+            toast(failure.message, 'error');
+        } finally {
+            node.classList.remove('running');
+        }
+    }
+
+    async function adminAction(path, success, options = {}) {
+        if (busy) return;
+        setBusy(true);
+        try {
+            const result = await api(path, options);
+            toast(success);
+            await refresh();
+            return result;
+        } catch (failure) {
+            toast(failure.message, 'error');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function probeEndpoint(path, button) {
+        document.querySelectorAll('#endpointTabs button').forEach((node) => node.classList.remove('active'));
+        button.classList.add('active');
+        $('endpointResult').textContent = 'GET ' + path + ' …';
+        try {
+            const response = await fetch(path);
+            const text = await response.text();
+            let pretty = text;
+            try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (ignored) { /* keep raw */ }
+            $('endpointResult').textContent = 'HTTP ' + response.status + ' ' + response.statusText + '\n\n' + pretty;
+        } catch (failure) {
+            $('endpointResult').textContent = 'Request failed: ' + failure.message;
+        }
+    }
+
+    function init() {
+        $('resetBtn').addEventListener('click', () => adminAction('/api/admin/reset', 'Everything reset to UP and monitor history cleared'));
+        $('deepBtn').addEventListener('click', () => adminAction('/api/admin/health/deep', 'Deep check refreshed and cached'));
+        $('clearCacheBtn').addEventListener('click', () => adminAction('/api/admin/cache/clear', 'Cached deep report cleared'));
+        $('restartStartupBtn').addEventListener('click', () => adminAction('/api/admin/startup/restart', 'Startup window restarted; probes now return STARTING'));
+        $('probeBtn').addEventListener('click', () => adminAction('/api/admin/monitor/probe', 'Monitoring agent completed a probe cycle'));
+
+        document.querySelectorAll('#endpointTabs button').forEach((button) => {
+            button.addEventListener('click', () => probeEndpoint(button.dataset.endpoint, button));
+        });
+
+        refresh();
+        setInterval(() => { if (!busy) refresh(); }, 2000);
+    }
+
+    init();
+</script>
+</body>
+</html>

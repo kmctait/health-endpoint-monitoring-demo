@@ -1,0 +1,42 @@
+server:
+  port: 8095
+
+spring:
+  application:
+    name: health-endpoint-monitoring-demo
+
+health:
+  # Simulated initialization window. The process is live immediately, but
+  # readiness and startup probes report STARTING until this elapses.
+  startup-delay-ms: 2000
+  # Per-dependency timeout used by readiness and deep checks.
+  check-timeout-ms: 500
+  # Simulated normal dependency latency.
+  base-latency-ms: 20
+  # Latency used by the SLOW mode. It intentionally exceeds the timeout.
+  slow-latency-ms: 1600
+  # A check that completes slower than this is DEGRADED.
+  degraded-latency-ms: 150
+  # Cached deep-check result lifetime.
+  cache-ttl-ms: 7000
+
+monitor:
+  # Simulated external monitoring agent that probes /healthz/* over HTTP.
+  enabled: true
+  interval-ms: 3500
+  initial-delay-ms: 2800
+  failure-threshold: 2
+  latency-threshold-ms: 700
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.example.healthdemo: INFO

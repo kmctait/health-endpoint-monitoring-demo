@@ -1,0 +1,115 @@
+### Health Endpoint Monitoring demo — IntelliJ HTTP Client
+### Start the app with ./run-demo.sh (port 8095), then run requests top to bottom.
+
+@base = http://localhost:8095
+
+### Dashboard
+GET {{base}}/
+
+### Health endpoint index
+GET {{base}}/healthz
+
+### Liveness — shallow, never checks dependencies
+GET {{base}}/healthz/live
+
+### Startup — 503 STARTING during the initialization window
+GET {{base}}/healthz/startup
+
+### Readiness — required dependencies only
+GET {{base}}/healthz/ready
+
+### Deep — every dependency, fresh
+GET {{base}}/healthz/deep
+
+### Cached deep — reused until the TTL expires or the cache is cleared
+GET {{base}}/healthz/cached
+
+### Ping — nonce changes on every call
+GET {{base}}/healthz/ping
+
+### Dashboard aggregate
+GET {{base}}/api/health/overview
+
+### Dependency runtime state
+GET {{base}}/api/health/dependencies
+
+### Monitoring agent observations
+GET {{base}}/api/monitor
+
+### Take the required database down
+POST {{base}}/api/admin/dependencies/database
+Content-Type: application/json
+
+{"mode": "DOWN"}
+
+### Readiness is now DOWN/503 while liveness stays UP/200
+GET {{base}}/healthz/ready
+
+### Take the optional payment provider down
+POST {{base}}/api/admin/dependencies/payment-api
+Content-Type: application/json
+
+{"mode": "DOWN"}
+
+### Readiness stays UP/200; a deep check reports DEGRADED/200
+GET {{base}}/healthz/deep
+
+### Make the required cache slower than the probe timeout
+POST {{base}}/api/admin/dependencies/cache
+Content-Type: application/json
+
+{"mode": "SLOW"}
+
+### Readiness fails quickly with a timed-out check
+GET {{base}}/healthz/ready
+
+### Restore one dependency
+POST {{base}}/api/admin/dependencies/cache
+Content-Type: application/json
+
+{"mode": "UP"}
+
+### Force a fresh deep check and replace the cached report
+POST {{base}}/api/admin/health/deep
+
+### Clear the cached deep report so the next read checks dependencies
+POST {{base}}/api/admin/cache/clear
+
+### Restart the startup window — probes return STARTING/503 for ~2s
+POST {{base}}/api/admin/startup/restart
+
+### Run one monitoring-agent probe cycle immediately
+POST {{base}}/api/admin/monitor/probe
+
+### Clear the monitoring agent's history
+POST {{base}}/api/admin/monitor/reset
+
+### Scenario catalogue
+GET {{base}}/api/demo/scenarios
+
+### Required dependency outage and recovery
+POST {{base}}/api/demo/scenarios/required-dependency-down
+
+### Optional dependency outage keeps the instance in rotation
+POST {{base}}/api/demo/scenarios/optional-dependency-down
+
+### Slow dependency is bounded by the probe timeout
+POST {{base}}/api/demo/scenarios/slow-dependency-timeout
+
+### Cached status goes stale after a failure
+POST {{base}}/api/demo/scenarios/cached-status-staleness
+
+### Startup gate: STARTING then UP without a process restart
+POST {{base}}/api/demo/scenarios/startup-gate
+
+### Outage plus recovery
+POST {{base}}/api/demo/scenarios/recovery
+
+### Restore everything and clear caches and monitor history
+POST {{base}}/api/admin/reset
+
+### Bad input returns 400 with a readable message
+POST {{base}}/api/admin/dependencies/not-a-dependency
+Content-Type: application/json
+
+{"mode": "DOWN"}

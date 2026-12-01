@@ -1,0 +1,28 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: health-endpoint-monitoring-demo-test
+
+health:
+  # Long enough that a restarted startup window is observable from a test,
+  # short enough that the suite stays fast.
+  startup-delay-ms: 2000
+  check-timeout-ms: 200
+  base-latency-ms: 5
+  slow-latency-ms: 1000
+  degraded-latency-ms: 40
+  cache-ttl-ms: 1500
+
+monitor:
+  # The scheduled agent would probe a fixed port and add timing noise to tests.
+  enabled: false
+  interval-ms: 100000
+  initial-delay-ms: 100000
+  failure-threshold: 2
+  latency-threshold-ms: 100
+
+logging:
+  level:
+    com.example.healthdemo: WARN
